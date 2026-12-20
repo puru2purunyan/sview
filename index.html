@@ -26,7 +26,6 @@ body{font:16px/1.5 var(--shk-font);color:var(--shk-text);background:var(--shk-bg
   border:0;background:var(--shk-white);color:var(--shk-navy);cursor:pointer}
 .ext{display:flex;align-items:center;justify-content:center;height:40px;min-width:44px;font:700 16px var(--shk-font);border-radius:8px;background:var(--shk-white);color:var(--shk-navy);text-decoration:none}
 iframe{flex:1;width:100%;border:0;background:var(--shk-white)}
-.hint{flex:1;display:flex;align-items:center;justify-content:center;padding:16px;text-align:center;font-size:13px;color:var(--shk-sub)}
 #div{flex:0 0 22px;background:var(--shk-navy);display:flex;align-items:center;justify-content:center;gap:12px;touch-action:none;cursor:row-resize}
 #div span{width:48px;height:4px;border-radius:2px;background:var(--shk-white)}
 #div button{height:22px;padding:0 10px;font:700 12px var(--shk-font);border:0;border-radius:8px;background:var(--shk-white);color:var(--shk-navy)}
@@ -41,8 +40,7 @@ iframe{flex:1;width:100%;border:0;background:var(--shk-white)}
     <button data-reload="1" aria-label="再読み込み">↻</button>
     <a class="ext" id="x1" href="#" target="_blank" rel="noopener" aria-label="別タブで開く">↗</a>
   </div>
-  <div class="hint" id="h1">URLか検索ワードを入れて「表示」を押してください。<br>真っ白なときは ↗ で別タブで開けます。</div>
-  <iframe id="f1" hidden referrerpolicy="no-referrer"></iframe>
+  <iframe id="f1" referrerpolicy="no-referrer"></iframe>
 </section>
 
 <div id="div" role="separator" aria-label="境界線（ドラッグで高さ調整）">
@@ -56,8 +54,7 @@ iframe{flex:1;width:100%;border:0;background:var(--shk-white)}
     <button data-reload="2" aria-label="再読み込み">↻</button>
     <a class="ext" id="x2" href="#" target="_blank" rel="noopener" aria-label="別タブで開く">↗</a>
   </div>
-  <div class="hint" id="h2">URLか検索ワードを入れて「表示」を押してください。<br>真っ白なときは ↗ で別タブで開けます。</div>
-  <iframe id="f2" hidden referrerpolicy="no-referrer"></iframe>
+  <iframe id="f2" referrerpolicy="no-referrer"></iframe>
 </section>
 
 <script>
@@ -86,8 +83,7 @@ function load(n){
   const url=norm($('u'+n).value);
   if(!url)return;
   $('u'+n).value=url;
-  const f=$('f'+n),h=$('h'+n);
-  f.hidden=false;h.hidden=true;
+  const f=$('f'+n);
   f.src=url;
   $('x'+n).href=url;
   store.set('split_u'+n,url);
@@ -111,7 +107,7 @@ $('half').addEventListener('click',()=>setTop(50));
 $('swap').addEventListener('click',()=>{
   const a=$('u1').value,b=$('u2').value;
   $('u1').value=b;$('u2').value=a;
-  [1,2].forEach(n=>{if($('u'+n).value)load(n);else{$('f'+n).hidden=true;$('f'+n).removeAttribute('src');$('h'+n).hidden=false;store.set('split_u'+n,'')}});
+  [1,2].forEach(n=>{if($('u'+n).value)load(n);else{$('f'+n).removeAttribute('src');store.set('split_u'+n,'')}});
 });
 
 // 前回の状態を復元
