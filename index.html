@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>上下2画面ビューア</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  --shk-navy:#0B2A5B;--shk-blue:#1A56C4;--shk-white:#FFFFFF;--shk-bg:#F2F5F9;
+  --shk-text:#333333;--shk-sub:#5A6B84;--shk-line:#D9E0EA;
+  --shk-font:"Noto Sans JP","Noto Sans CJK JP","Yu Gothic",YuGothic,"Hiragino Sans",Meiryo,sans-serif;
+  --top:50%;
+}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{font:16px/1.5 var(--shk-font);color:var(--shk-text);background:var(--shk-bg);
+  display:flex;flex-direction:column;height:100dvh;overflow:hidden;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.pane{display:flex;flex-direction:column;background:var(--shk-white);min-height:60px}
+#p1{flex:0 0 var(--top)}#p2{flex:1 1 auto}
+.bar{display:flex;gap:6px;align-items:center;padding:6px;background:var(--shk-navy)}
+.bar input{flex:1;height:40px;font:16px var(--shk-font);border:1px solid var(--shk-line);border-radius:8px;padding:0 10px;color:var(--shk-text);background:var(--shk-white)}
+.bar input:focus{outline:2px solid var(--shk-blue);outline-offset:0}
+.bar button{height:40px;min-width:44px;padding:0 10px;font:700 14px var(--shk-font);border-radius:8px;
+  border:0;background:var(--shk-white);color:var(--shk-navy);cursor:pointer}
+.ext{display:flex;align-items:center;justify-content:center;height:40px;min-width:44px;font:700 16px var(--shk-font);border-radius:8px;background:var(--shk-white);color:var(--shk-navy);text-decoration:none}
+iframe{flex:1;width:100%;border:0;background:var(--shk-white)}
+.hint{flex:1;display:flex;align-items:center;justify-content:center;padding:16px;text-align:center;font-size:13px;color:var(--shk-sub)}
+#div{flex:0 0 22px;background:var(--shk-navy);display:flex;align-items:center;justify-content:center;gap:12px;touch-action:none;cursor:row-resize}
+#div span{width:48px;height:4px;border-radius:2px;background:var(--shk-white)}
+#div button{height:22px;padding:0 10px;font:700 12px var(--shk-font);border:0;border-radius:8px;background:var(--shk-white);color:var(--shk-navy)}
+.dragging iframe{pointer-events:none}
+</style>
+</head>
+<body>
+<section class="pane" id="p1">
+  <div class="bar">
+    <input id="u1" type="text" enterkeyhint="go" placeholder="上：URLか検索ワード" autocomplete="off">
+    <button data-go="1">表示</button>
+    <button data-reload="1" aria-label="再読み込み">↻</button>
+    <a class="ext" id="x1" href="#" target="_blank" rel="noopener" aria-label="別タブで開く">↗</a>
+  </div>
+  <div class="hint" id="h1">URLか検索ワードを入れて「表示」を押してください。<br>真っ白なときは ↗ で別タブで開けます。</div>
+  <iframe id="f1" hidden referrerpolicy="no-referrer"></iframe>
+</section>
+
+<div id="div" role="separator" aria-label="境界線（ドラッグで高さ調整）">
+  <span></span><button id="swap">上下入替</button><button id="half">50:50</button><span></span>
+</div>
+
+<section class="pane" id="p2">
+  <div class="bar">
+    <input id="u2" type="text" enterkeyhint="go" placeholder="下：URLか検索ワード" autocomplete="off">
+    <button data-go="2">表示</button>
+    <button data-reload="2" aria-label="再読み込み">↻</button>
+    <a class="ext" id="x2" href="#" target="_blank" rel="noopener" aria-label="別タブで開く">↗</a>
+  </div>
+  <div class="hint" id="h2">URLか検索ワードを入れて「表示」を押してください。<br>真っ白なときは ↗ で別タブで開けます。</div>
+  <iframe id="f2" hidden referrerpolicy="no-referrer"></iframe>
+</section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+
+// URLでなければGoogle検索。Googleは igu=1 を付けると枠内に表示できる
+const G='https://www.google.com/search?igu=1&q=';
+function norm(u){
+  u=u.trim();if(!u)return'';
+  const isUrl=/^https?:\/\//i.test(u)||(!/\s/.test(u)&&/^[^\s]+\.[a-z]{2,}(\/|$|:)/i.test(u));
+  if(!isUrl)return G+encodeURIComponent(u);
+  if(!/^https?:\/\//i.test(u))u='https://'+u;
+  try{
+    const x=new URL(u);
+    if(/(^|\.)google\.(com|co\.jp)$/i.test(x.hostname)&&!x.searchParams.has('igu')){
+      if(x.pathname==='/'||x.pathname==='')x.pathname='/webhp';
+      x.searchParams.set('igu','1');u=x.href;
+    }
+  }catch(e){}
+  return u;
+}
+
+function load(n){
+  const url=norm($('u'+n).value);
+  if(!url)return;
+  $('u'+n).value=url;
+  const f=$('f'+n),h=$('h'+n);
+  f.hidden=false;h.hidden=true;
+  f.src=url;
+  $('x'+n).href=url;
+  store.set('split_u'+n,url);
+}
+
+document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>load(b.dataset.go)));
+document.querySelectorAll('[data-reload]').forEach(b=>b.addEventListener('click',()=>{const f=$('f'+b.dataset.reload);if(f.src)f.src=f.src}));
+[1,2].forEach(n=>$('u'+n).addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();load(n);$('u'+n).blur()}}));
+
+// 高さ調整
+function setTop(pct){pct=Math.min(85,Math.max(15,pct));document.documentElement.style.setProperty('--top',pct+'%');store.set('split_top',pct)}
+const div=$('div');
+let drag=false;
+div.addEventListener('pointerdown',e=>{if(e.target.tagName==='BUTTON')return;drag=true;div.setPointerCapture(e.pointerId);document.body.classList.add('dragging')});
+div.addEventListener('pointermove',e=>{if(!drag)return;const r=document.body.getBoundingClientRect();setTop((e.clientY-r.top)/r.height*100)});
+const end=()=>{drag=false;document.body.classList.remove('dragging')};
+div.addEventListener('pointerup',end);div.addEventListener('pointercancel',end);
+$('half').addEventListener('click',()=>setTop(50));
+
+// 上下入れ替え
+$('swap').addEventListener('click',()=>{
+  const a=$('u1').value,b=$('u2').value;
+  $('u1').value=b;$('u2').value=a;
+  [1,2].forEach(n=>{if($('u'+n).value)load(n);else{$('f'+n).hidden=true;$('f'+n).removeAttribute('src');$('h'+n).hidden=false;store.set('split_u'+n,'')}});
+});
+
+// 前回の状態を復元
+const t=parseFloat(store.get('split_top'));if(t)setTop(t);
+[1,2].forEach(n=>{const u=store.get('split_u'+n);if(u){$('u'+n).value=u;load(n)}});
+}
+</script>
+</body>
+</html>
